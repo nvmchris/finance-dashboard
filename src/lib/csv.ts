@@ -4,6 +4,8 @@ import type { Cents, IsoDate, Rule, Transaction } from './types';
 const DELIMITERS = [';', ',', '\t'] as const;
 const QUOTE = '"';
 const BOM = '﻿';
+/** Largest import accepted (characters); guards the browser tab against huge files. */
+export const MAX_IMPORT_CHARS = 20_000_000;
 
 /** Picks the delimiter that occurs most often in the header line. */
 export function detectDelimiter(text: string): string {
@@ -202,6 +204,7 @@ export function importCsv(
   existing: Transaction[] = [],
   createId: () => string = () => crypto.randomUUID(),
 ): ImportResult {
+  if (text.length > MAX_IMPORT_CHARS) throw new Error('The CSV file is too large to import.');
   const [header, ...rows] = parseCsv(text);
   if (!header) throw new Error('The CSV file is empty.');
   const columns = detectColumns(header);
@@ -241,7 +244,12 @@ export function importCsv(
   return result;
 }
 
+/** Spreadsheets run cells starting with these characters as formulas. */
+const FORMULA_START = /^[=+\-@\t\r]/;
+
 function escapeCell(value: string): string {
+  // Defuse formula injection (imported descriptions are untrusted) with a leading apostrophe.
+  if (FORMULA_START.test(value)) value = `'${value}`;
   return /[",\n;]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
