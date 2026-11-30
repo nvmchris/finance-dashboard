@@ -4,6 +4,7 @@ import {
   detectDelimiter,
   exportCsv,
   importCsv,
+  MAX_IMPORT_CHARS,
   parseAmount,
   parseCsv,
   parseDate,
@@ -142,5 +143,23 @@ describe('importCsv', () => {
     expect(again.transactions.map((t) => [t.date, t.amount])).toEqual(
       transactions.map((t) => [t.date, t.amount]),
     );
+  });
+});
+
+describe('hardening', () => {
+  it('neutralises spreadsheet formulas on export', () => {
+    const t = {
+      id: '1',
+      date: '2026-01-01',
+      description: '=HYPERLINK("x")',
+      amount: -100,
+      categoryId: '@c',
+    };
+    const out = exportCsv([t], (id) => id).split('\n')[1];
+    expect(out).toBe('2026-01-01,"\'=HYPERLINK(""x"")",-1.00,\'@c');
+  });
+
+  it('rejects oversized imports', () => {
+    expect(() => importCsv('x'.repeat(MAX_IMPORT_CHARS + 1), [])).toThrow(/too large/);
   });
 });

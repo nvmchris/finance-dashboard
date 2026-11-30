@@ -6,6 +6,12 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- CSV export prefixes cells starting with `=`, `+`, `-`, `@` so spreadsheets don't run them as formulas (#22).
+- CSV and backup imports reject files over 20 million characters (#22).
+- Updated minimatch to fix GHSA-g3hv-75wg-m249 (#22).
+
 ### Changed
 
 - Dark purple and turquoise theme shared with the other homelab tools; the light/dark toggle now renders the same palette (#18).

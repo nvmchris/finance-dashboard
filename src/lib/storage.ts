@@ -1,4 +1,5 @@
 import { DEFAULT_CATEGORIES, DEFAULT_RULES } from './categories';
+import { MAX_IMPORT_CHARS } from './csv';
 import type { AppData } from './types';
 
 export const STORAGE_KEY = 'saldo:data:v1';
@@ -31,6 +32,7 @@ function isAppData(value: unknown): value is AppData {
 
 /** Parses a JSON backup; throws with a clear message when the shape is wrong. */
 export function parseData(json: string): AppData {
+  if (json.length > MAX_IMPORT_CHARS) throw new Error('The file is too large to import.');
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
