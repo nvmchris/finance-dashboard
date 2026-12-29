@@ -60,6 +60,13 @@ export function parseCsv(input: string, delimiter = detectDelimiter(input)): str
 const CENTS_PER_UNIT = 100;
 
 /**
+ * Cells the export prefixes with an apostrophe: spreadsheets run these characters as formulas.
+ * Leading apostrophes count too, so that removing exactly one on import restores the original.
+ */
+const NEEDS_GUARD = /^'*[=+\-@\t\r]/;
+const EXPORT_HEADER = ['Date', 'Description', 'Amount', 'Category'];
+
+/**
  * Parses amounts in German (`1.234,56`) and English (`1,234.56`) notation,
  * with currency symbols, a trailing minus or accounting parentheses.
  */
@@ -234,6 +241,11 @@ function hasColumns(header: string[]): boolean {
   }
 }
 
+function removeGuard(cell: string): string {
+  const rest = cell.slice(1);
+  return cell.startsWith("'") && NEEDS_GUARD.test(rest) ? rest.trim() : cell;
+}
+
 /** Parses the file from its header row on, skipping account lines banks put above it. */
 function parseTable(text: string): string[][] {
   const rows = parseCsv(text);
@@ -274,6 +286,8 @@ export function importCsv(
   const [header, ...rows] = parseTable(text);
   if (!header) throw new Error('The CSV file is empty.');
   const columns = detectColumns(header);
+  // Other files never got our guard, so their apostrophes are part of the text.
+  const ownExport = header.join() === EXPORT_HEADER.join();
 
   // Counted, so two genuinely identical purchases on one day both survive a first import.
   const known = new Map<string, number>();
@@ -289,7 +303,7 @@ export function importCsv(
     }
     const description =
       columns.description
-        .map((index) => row[index])
+        .map((index) => (ownExport ? removeGuard(row[index] ?? '') : row[index]))
         .filter(Boolean)
         .join(' · ') || 'Unnamed transaction';
     const key = fingerprint({ date, amount, description });
@@ -310,12 +324,10 @@ export function importCsv(
   return result;
 }
 
-/** Spreadsheets run cells starting with these characters as formulas. */
-const FORMULA_START = /^[=+\-@\t\r]/;
 
 function escapeCell(value: string): string {
   // Defuse formula injection (imported descriptions are untrusted) with a leading apostrophe.
-  if (FORMULA_START.test(value)) value = `'${value}`;
+  if (NEEDS_GUARD.test(value)) value = `'${value}`;
   return /[",\n;]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
@@ -329,5 +341,5 @@ export function exportCsv(transactions: Transaction[], categoryName: (id: string
       escapeCell(categoryName(t.categoryId)),
     ].join(','),
   );
-  return ['Date,Description,Amount,Category', ...lines].join('\n');
+  return [EXPORT_HEADER.join(','), ...lines].join('\n');
 }

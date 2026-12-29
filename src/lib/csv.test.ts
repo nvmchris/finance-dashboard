@@ -247,6 +247,29 @@ describe('hardening', () => {
     expect(out).toBe('2026-01-01,"\'=HYPERLINK(""x"")",-1.00,\'@c');
   });
 
+  it('recognises a re-imported export of formula-like descriptions as duplicates', () => {
+    const transactions = ['=1+1', '+49 Telefon', '-Gutschrift', '@shop', "'=quoted", "'t Huis"].map(
+      (description, i) => ({
+        id: String(i),
+        date: '2026-01-01',
+        description,
+        amount: -100,
+        categoryId: 'x',
+      }),
+    );
+    const exported = exportCsv(transactions, (id) => id);
+    const again = importCsv(exported, [], transactions);
+    expect(again.duplicates).toBe(transactions.length);
+    expect(importCsv(exported, []).transactions.map((t) => t.description)).toEqual(
+      transactions.map((t) => t.description),
+    );
+  });
+
+  it('keeps leading apostrophes of other files', () => {
+    const csv = "Datum;Text;Betrag\n01.03.2026;'=abc;-1,00";
+    expect(importCsv(csv, []).transactions[0].description).toBe("'=abc");
+  });
+
   it('rejects oversized imports', () => {
     expect(() => importCsv('x'.repeat(MAX_IMPORT_CHARS + 1), [])).toThrow(/too large/);
   });
