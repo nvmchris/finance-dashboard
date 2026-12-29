@@ -52,7 +52,8 @@ The dev server honours `PORT` and `HOST`. The app also launches from
 
 ### CSV format
 
-Saldo needs a header row with a date, a description and an amount. Common German and
+Saldo needs a header row with a date, a description and an amount within the first 20
+non-blank lines; account details above it are skipped. Common German and
 English column names are recognised:
 
 | Column      | Recognised names (examples)                                        |

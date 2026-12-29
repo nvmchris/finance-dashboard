@@ -132,6 +132,58 @@ describe('importCsv', () => {
     expect(result.transactions.map((t) => t.amount)).toEqual([-350, 1000]);
   });
 
+  it.each([
+    [
+      'a German export with account lines',
+      [
+        '\uFEFF"Umsätze Girokonto";"DE00 0000 0000 0000 0000 00"',
+        '"Kontostand vom 31.03.2026:";"1.234,56 EUR"',
+        '',
+        '"Buchungstag";"Verwendungszweck";"Betrag (EUR)"',
+        '"01.03.2026";"Gehalt; März";"3.240,00"',
+      ],
+    ],
+    [
+      'an Austrian export with a title and a stray quote',
+      [
+        'Kontoauszug 12" Ordner, erstellt am 31.03.2026',
+        'IBAN: AT00 0000 0000 0000 0000',
+        '',
+        'Buchungsdatum;Valutadatum;Buchungstext;Betrag;Währung',
+        '01.03.2026;01.03.2026;Gehalt; März;EUR',
+        '01.03.2026;01.03.2026;Gehalt März;3.240,00;EUR',
+      ],
+    ],
+    [
+      'a comma separated file below semicolon lines',
+      ['Konto;Test', 'Date,Description,Amount', '2026-03-01,"Gehalt März",3240.00'],
+    ],
+  ])('finds the header of %s', (_, lines) => {
+    const result = importCsv(lines.join('\r\n'), [], [], createId);
+    expect(result.transactions.map((t) => [t.date, t.amount])).toContainEqual([
+      '2026-03-01',
+      324000,
+    ]);
+    expect(result.transactions).toHaveLength(1);
+  });
+
+  it('does not count preamble lines as invalid rows', () => {
+    const result = importCsv(`Konto;Test\nZeitraum;März\n\n${CSV}`, [], [], createId);
+    expect(result.invalid).toBe(1);
+    expect(result.transactions).toHaveLength(3);
+  });
+
+  it('does not take a data row for the header', () => {
+    const csv = 'Konto;Test\n01.03.2026;Software update;Amazon value;memo';
+    expect(() => importCsv(csv, [])).toThrow('No date column');
+  });
+
+  it('searches only the first lines for a header', () => {
+    const preamble = 'Konto;Test\n'.repeat(20);
+    expect(() => importCsv(preamble + CSV, [])).toThrow('No date column');
+    expect(importCsv(preamble.slice('Konto;Test\n'.length) + CSV, []).transactions).toHaveLength(3);
+  });
+
   it('rejects empty files', () => {
     expect(() => importCsv('', [])).toThrow('empty');
   });

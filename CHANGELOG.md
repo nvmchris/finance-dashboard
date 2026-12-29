@@ -6,6 +6,10 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- CSV import finds the header below the account lines many bank exports put on top (#37).
+
 ### Security
 
 - CSV export prefixes cells starting with `=`, `+`, `-`, `@` so spreadsheets don't run them as formulas (#22).

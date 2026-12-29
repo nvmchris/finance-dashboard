@@ -190,6 +190,40 @@ export function fingerprint(t: Pick<Transaction, 'date' | 'amount' | 'descriptio
   return `${t.date}|${t.amount}|${t.description.toLowerCase().replace(/\s+/g, ' ')}`;
 }
 
+/** How many non-blank lines from the top may come before (or be) the header. */
+const HEADER_SEARCH_LINES = 20;
+
+function hasColumns(header: string[]): boolean {
+  try {
+    detectColumns(header);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Parses the file from its header row on, skipping account lines banks put above it. */
+function parseTable(text: string): string[][] {
+  const rows = parseCsv(text);
+  if (rows.length === 0 || hasColumns(rows[0])) return rows;
+
+  // Line by line, so neither a stray quote nor another delimiter above the header matters.
+  const lines = text.split('\n');
+  let searched = 0;
+  for (let i = 0; i < lines.length && searched < HEADER_SEARCH_LINES; i++) {
+    if (!lines[i].trim()) continue;
+    searched++;
+    const delimiter = detectDelimiter(lines[i]);
+    const cells = parseCsv(lines[i], delimiter)[0] ?? [];
+    // A date means a data row whose words merely look like column names.
+    if (hasColumns(cells) && !cells.some((cell) => parseDate(cell))) {
+      return parseCsv(lines.slice(i).join('\n'), delimiter);
+    }
+  }
+  // No header found: the first row yields the error message.
+  return rows;
+}
+
 export interface ImportResult {
   transactions: Transaction[];
   /** Rows without a readable date or amount. */
@@ -205,7 +239,7 @@ export function importCsv(
   createId: () => string = () => crypto.randomUUID(),
 ): ImportResult {
   if (text.length > MAX_IMPORT_CHARS) throw new Error('The CSV file is too large to import.');
-  const [header, ...rows] = parseCsv(text);
+  const [header, ...rows] = parseTable(text);
   if (!header) throw new Error('The CSV file is empty.');
   const columns = detectColumns(header);
 
