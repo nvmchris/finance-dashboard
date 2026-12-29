@@ -1,6 +1,14 @@
 import { categorise, DEFAULT_RULES, INCOME_OTHER_ID, UNCATEGORISED_ID } from './categories';
 import { createSampleData } from './sample';
-import { emptyData, loadData, parseData, saveData, STORAGE_KEY } from './storage';
+import {
+  BACKUP_KEY,
+  emptyData,
+  loadBackups,
+  loadData,
+  parseData,
+  saveData,
+  STORAGE_KEY,
+} from './storage';
 
 describe('storage', () => {
   beforeEach(() => localStorage.clear());
@@ -8,13 +16,41 @@ describe('storage', () => {
   it('round-trips data through localStorage', () => {
     const data = createSampleData(new Date(2026, 5, 15));
     saveData(data);
-    expect(loadData()).toEqual(data);
+    expect(loadData()).toEqual({ data });
   });
 
-  it('falls back to empty data when storage is missing or corrupt', () => {
-    expect(loadData()).toEqual(emptyData());
-    localStorage.setItem(STORAGE_KEY, '{not json');
-    expect(loadData()).toEqual(emptyData());
+  it('starts empty without a backup when nothing is stored', () => {
+    expect(loadData()).toEqual({ data: emptyData() });
+    expect(localStorage.length).toBe(0);
+  });
+
+  it.each([
+    ['corrupt data', '{not json'],
+    ['an unknown version', JSON.stringify({ ...emptyData(), version: 2 })],
+  ])('backs up %s before anything is saved', (_, raw) => {
+    localStorage.setItem(STORAGE_KEY, raw);
+    const expected = { data: emptyData(), unreadable: { raw, backedUp: true } };
+    expect(loadData()).toEqual(expected);
+    expect(loadData()).toEqual(expected);
+    expect(localStorage.getItem(BACKUP_KEY)).toBe(raw);
+    expect(loadBackups()).toEqual([raw]);
+  });
+
+  it('keeps an earlier, different backup', () => {
+    localStorage.setItem(BACKUP_KEY, 'older');
+    localStorage.setItem(STORAGE_KEY, 'newer');
+    loadData();
+    expect(loadBackups()).toEqual(['older', 'newer']);
+  });
+
+  it('reports a failed backup', () => {
+    const storage = {
+      getItem: (key: string) => (key === STORAGE_KEY ? 'broken' : null),
+      setItem: () => {
+        throw new DOMException('full', 'QuotaExceededError');
+      },
+    };
+    expect(loadData(storage).unreadable).toEqual({ raw: 'broken', backedUp: false });
   });
 
   it('rejects files that are not backups', () => {
