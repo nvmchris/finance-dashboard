@@ -121,6 +121,8 @@ export interface ColumnMap {
   amount?: number;
   debit?: number;
   credit?: number;
+  /** Column saying whether an unsigned `amount` is a debit or a credit. */
+  indicator?: number;
 }
 
 const HEADER_KEYWORDS = {
@@ -144,6 +146,21 @@ const HEADER_KEYWORDS = {
   credit: ['haben', 'credit', 'eingang', 'deposit'],
 } as const;
 
+/** A header naming both sides ("Soll/Haben", "S/H"), unlike separate debit or credit amounts. */
+const INDICATOR_HEADER =
+  /^(soll[\s-]*\/[\s-]*haben|s\s*\/\s*h|debit\s*\/\s*credit|credit\s*\/\s*debit)([\s-]*(kennzeichen|kennz\.?|kz\.?|indicator))?$/i;
+
+const INDICATOR_SIGNS = new Map([
+  ['s', -1],
+  ['soll', -1],
+  ['d', -1],
+  ['debit', -1],
+  ['h', 1],
+  ['haben', 1],
+  ['c', 1],
+  ['credit', 1],
+]);
+
 function findColumns(header: string[], keywords: readonly string[]): number[] {
   const cells = header.map((cell) => cell.toLowerCase());
   const found: number[] = [];
@@ -158,10 +175,14 @@ function findColumns(header: string[], keywords: readonly string[]): number[] {
 /** Maps header names to columns; throws when a required column is missing. */
 export function detectColumns(header: string[]): ColumnMap {
   const [date] = findColumns(header, HEADER_KEYWORDS.date);
-  const [debit] = findColumns(header, HEADER_KEYWORDS.debit);
-  const [credit] = findColumns(header, HEADER_KEYWORDS.credit);
   const [amount] = findColumns(header, HEADER_KEYWORDS.amount);
-  const taken = [date, debit, credit, amount];
+  // Only meaningful next to an amount column.
+  const found = header.findIndex((cell) => INDICATOR_HEADER.test(cell));
+  const indicator = amount !== undefined && found !== -1 ? found : undefined;
+  const notIndicator = (index: number) => index !== indicator;
+  const [debit] = findColumns(header, HEADER_KEYWORDS.debit).filter(notIndicator);
+  const [credit] = findColumns(header, HEADER_KEYWORDS.credit).filter(notIndicator);
+  const taken = [date, debit, credit, amount, indicator];
   const description = findColumns(header, HEADER_KEYWORDS.description).filter(
     (index) => !taken.includes(index),
   );
@@ -171,13 +192,24 @@ export function detectColumns(header: string[]): ColumnMap {
     throw new Error('No amount column found in the CSV header.');
   }
   if (description.length === 0) throw new Error('No description column found in the CSV header.');
-  return { date, description, amount, debit, credit };
+  return { date, description, amount, debit, credit, indicator };
+}
+
+/** A sign written in the cell wins; only unsigned amounts take theirs from the indicator. */
+function applyIndicator(amount: Cents, raw: string, indicator: string): Cents | null {
+  if (/[+-]|^\s*\(.*\)/.test(raw)) return amount;
+  const sign = INDICATOR_SIGNS.get(indicator.toLowerCase());
+  return sign === undefined ? null : sign * amount;
 }
 
 function readAmount(row: string[], columns: ColumnMap): Cents | null {
   if (columns.amount !== undefined) {
-    const amount = parseAmount(row[columns.amount] ?? '');
-    if (amount !== null) return amount;
+    const raw = row[columns.amount] ?? '';
+    const amount = parseAmount(raw);
+    if (amount !== null) {
+      if (columns.indicator === undefined) return amount;
+      return applyIndicator(amount, raw, row[columns.indicator] ?? '');
+    }
   }
   const debit = columns.debit === undefined ? null : parseAmount(row[columns.debit] ?? '');
   const credit = columns.credit === undefined ? null : parseAmount(row[columns.credit] ?? '');

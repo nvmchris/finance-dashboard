@@ -133,6 +133,42 @@ describe('importCsv', () => {
   });
 
   it.each([
+    ['Soll/Haben', 'S', 'H'],
+    ['S/H', 's', 'h'],
+    ['Soll-/Haben-Kennzeichen', 'Soll', 'Haben'],
+    ['Debit/Credit', 'D', 'C'],
+    ['Credit/Debit Indicator', 'Debit', 'Credit'],
+  ])('takes the sign of unsigned amounts from a %s column', (column, debit, credit) => {
+    const csv = `Datum;Text;Betrag;${column}\n01.03.2026;Miete;980,00;${debit}\n02.03.2026;Gehalt;3.240,00;${credit}`;
+    const result = importCsv(csv, [], [], createId);
+    expect(result.transactions.map((t) => [t.description, t.amount])).toEqual([
+      ['Miete', -98000],
+      ['Gehalt', 324000],
+    ]);
+  });
+
+  it('keeps the sign of a signed amount despite the indicator', () => {
+    const csv =
+      'Datum;Text;Betrag;S/H\n01.03.2026;a;-1,00;H\n02.03.2026;b;+1,00;S\n03.03.2026;c;(1,00);?\n04.03.2026;d;1,00-;';
+    const result = importCsv(csv, [], [], createId);
+    expect(result.transactions.map((t) => t.amount)).toEqual([-100, 100, -100, -100]);
+  });
+
+  it('counts unsigned amounts with an unknown indicator as invalid', () => {
+    const csv = 'Datum;Text;Betrag;S/H\n01.03.2026;a;1,00;X\n02.03.2026;b;1,00;';
+    const result = importCsv(csv, [], [], createId);
+    expect(result.transactions).toEqual([]);
+    expect(result.invalid).toBe(2);
+  });
+
+  it('does not take separate Soll and Haben amount columns for an indicator', () => {
+    const columns = detectColumns(['Datum', 'Text', 'Betrag', 'Soll', 'Haben']);
+    expect(columns).toMatchObject({ amount: 2, debit: 3, credit: 4, indicator: undefined });
+    const result = importCsv('Datum;Text;Soll;Haben\n01.03.2026;a;1,00;\n02.03.2026;b;;2,00', []);
+    expect(result.transactions.map((t) => t.amount)).toEqual([-100, 200]);
+  });
+
+  it.each([
     [
       'a German export with account lines',
       [
