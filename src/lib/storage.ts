@@ -66,6 +66,14 @@ export function loadBackups(storage: Pick<Storage, 'getItem'> = localStorage): s
   return backups;
 }
 
+/** Removes every backup of unreadable data. */
+export function deleteBackups(
+  storage: Pick<Storage, 'getItem' | 'removeItem'> = localStorage,
+): void {
+  for (let slot = loadBackups(storage).length; slot > 0; slot--)
+    storage.removeItem(backupKey(slot));
+}
+
 /** Copies `raw` to a free backup key; safe to repeat, never replaces an earlier backup. */
 function backUp(raw: string, storage: Pick<Storage, 'getItem' | 'setItem'>): boolean {
   const backups = loadBackups(storage);

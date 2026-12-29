@@ -3,14 +3,14 @@ import type { ChangeEvent, FormEvent } from 'react';
 import type { Notice } from '../hooks/useNotice';
 import { download } from '../lib/download';
 import { toIsoDate } from '../lib/format';
-import { emptyData, loadBackups, parseData } from '../lib/storage';
+import { loadBackups, parseData } from '../lib/storage';
 import { useCategoryName, useStore } from '../state/store';
 import { UnreadableDownload } from './UnreadableDownload';
 
 const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'PLN', 'CZK', 'JPY'];
 
 export function Settings({ onNotice }: { onNotice: (notice: Notice) => void }) {
-  const { data, dispatch } = useStore();
+  const { data, dispatch, deleteAll } = useStore();
   const categoryName = useCategoryName();
   const restoreInput = useRef<HTMLInputElement>(null);
   const [keyword, setKeyword] = useState('');
@@ -38,7 +38,7 @@ export function Settings({ onNotice }: { onNotice: (notice: Notice) => void }) {
   const onReset = () => {
     if (!window.confirm('Delete all transactions, budgets and rules? This cannot be undone.'))
       return;
-    dispatch({ type: 'replace', data: emptyData() });
+    deleteAll();
     onNotice({ kind: 'info', text: 'All data deleted.' });
   };
 
