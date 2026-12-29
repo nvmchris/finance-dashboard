@@ -62,6 +62,25 @@ test('restores a backup and rejects other files', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('not a Saldo backup');
 });
 
+test('replaces existing data with a backup only after confirmation', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  await openSettings();
+  const file = new File([JSON.stringify(emptyData())], 'backup.json');
+  await userEvent.upload(screen.getByLabelText('Backup file'), file);
+  await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+  expect(screen.getByLabelText('Month')).toBeInTheDocument();
+
+  confirm.mockReturnValue(true);
+  await userEvent.upload(screen.getByLabelText('Backup file'), file);
+  expect(await screen.findByRole('status')).toHaveTextContent('Backup restored.');
+  expect(screen.queryByLabelText('Month')).not.toBeInTheDocument();
+});
+
+test('opens settings for data without categories', async () => {
+  await openSettings({ ...emptyData(), categories: [] });
+  expect(screen.getByLabelText('Rule category')).toBeInTheDocument();
+});
+
 test('deletes all data only after confirmation', async () => {
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
   await openSettings();

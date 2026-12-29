@@ -1,6 +1,6 @@
 import { DEFAULT_CATEGORIES, DEFAULT_RULES } from './categories';
 import { MAX_IMPORT_CHARS } from './csv';
-import type { AppData } from './types';
+import type { AppData, Budget, Category, Rule, Transaction } from './types';
 
 export const STORAGE_KEY = 'saldo:data:v1';
 export const BACKUP_KEY = `${STORAGE_KEY}:unreadable`;
@@ -17,8 +17,81 @@ export function emptyData(): AppData {
   };
 }
 
+/** Whether there is anything a restore or reset would destroy. */
+export function hasUserData({ transactions, budgets, rules, categories }: AppData): boolean {
+  const initial = emptyData();
+  return (
+    transactions.length > 0 ||
+    budgets.length > 0 ||
+    JSON.stringify([rules, categories]) !== JSON.stringify([initial.rules, initial.categories])
+  );
+}
+
+type Fields<T> = Partial<Record<keyof T, unknown>>;
+
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null;
+}
+
+/** Ids and names are only shown or compared, so a missing one is harmless; an object is not. */
+function isPlain(...values: unknown[]): boolean {
+  return !values.some(isObject);
+}
+
+function isValidDay(year: number, month: number, day: number): boolean {
+  return !Number.isNaN(new Date(Date.UTC(year, month - 1, day)).getTime());
+}
+
+/** Whether date and month formatting accept the value; they throw otherwise. */
+function isDate(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const [year, month, day] = value.split('-').map(Number);
+  // The month picker formats the first seven characters on their own.
+  const [monthYear, monthOnly] = value.slice(0, 7).split('-').map(Number);
+  return isValidDay(year, month, day) && isValidDay(monthYear, monthOnly, 1);
+}
+
+function isTransaction(value: unknown): boolean {
+  if (!isObject(value)) return false;
+  const t = value as Fields<Transaction>;
+  return (
+    isDate(t.date) &&
+    typeof t.description === 'string' &&
+    Number.isFinite(t.amount) &&
+    isPlain(t.id, t.categoryId)
+  );
+}
+
+function isCategory(value: unknown): boolean {
+  if (!isObject(value)) return false;
+  const category = value as Fields<Category>;
+  return isPlain(category.id, category.name);
+}
+
+function isBudget(value: unknown): boolean {
+  if (!isObject(value)) return false;
+  const budget = value as Fields<Budget>;
+  return Number.isFinite(budget.limit) && isPlain(budget.categoryId);
+}
+
+function isRule(value: unknown): boolean {
+  if (!isObject(value)) return false;
+  const rule = value as Fields<Rule>;
+  return typeof rule.keyword === 'string' && isPlain(rule.categoryId);
+}
+
+function isCurrency(currency: unknown): boolean {
+  if (typeof currency !== 'string') return false;
+  try {
+    new Intl.NumberFormat(undefined, { style: 'currency', currency });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function isAppData(value: unknown): value is AppData {
-  if (typeof value !== 'object' || value === null) return false;
+  if (!isObject(value)) return false;
   const data = value as Partial<AppData>;
   return (
     data.version === 1 &&
@@ -41,7 +114,15 @@ export function parseData(json: string): AppData {
     throw new Error('The file is not valid JSON.');
   }
   if (!isAppData(parsed)) throw new Error('The file is not a Saldo backup.');
-  return parsed;
+  const rowsAreValid =
+    parsed.transactions.every(isTransaction) &&
+    parsed.categories.every(isCategory) &&
+    parsed.budgets.every(isBudget) &&
+    parsed.rules.every(isRule);
+  if (!rowsAreValid) throw new Error('The backup contains a damaged entry.');
+  // Money formatting throws on an unusable currency; not worth rejecting the data for.
+  if (isCurrency(parsed.settings.currency)) return parsed;
+  return { ...parsed, settings: { ...parsed.settings, currency: DEFAULT_CURRENCY } };
 }
 
 export interface LoadResult {

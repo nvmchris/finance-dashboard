@@ -3,7 +3,7 @@ import type { ChangeEvent, FormEvent } from 'react';
 import type { Notice } from '../hooks/useNotice';
 import { download } from '../lib/download';
 import { toIsoDate } from '../lib/format';
-import { loadBackups, parseData } from '../lib/storage';
+import { hasUserData, loadBackups, parseData } from '../lib/storage';
 import { useCategoryName, useStore } from '../state/store';
 import { UnreadableDownload } from './UnreadableDownload';
 
@@ -14,7 +14,7 @@ export function Settings({ onNotice }: { onNotice: (notice: Notice) => void }) {
   const categoryName = useCategoryName();
   const restoreInput = useRef<HTMLInputElement>(null);
   const [keyword, setKeyword] = useState('');
-  const [categoryId, setCategoryId] = useState(data.categories[0].id);
+  const [categoryId, setCategoryId] = useState(data.categories[0]?.id ?? '');
 
   const onAddRule = (event: FormEvent) => {
     event.preventDefault();
@@ -28,7 +28,11 @@ export function Settings({ onNotice }: { onNotice: (notice: Notice) => void }) {
     event.target.value = '';
     if (!file) return;
     try {
-      dispatch({ type: 'replace', data: parseData(await file.text()) });
+      const restored = parseData(await file.text());
+      const question =
+        'Replace all transactions, budgets and rules with the backup? This cannot be undone.';
+      if (hasUserData(data) && !window.confirm(question)) return;
+      dispatch({ type: 'replace', data: restored });
       onNotice({ kind: 'info', text: 'Backup restored.' });
     } catch (error) {
       onNotice({ kind: 'error', text: error instanceof Error ? error.message : String(error) });

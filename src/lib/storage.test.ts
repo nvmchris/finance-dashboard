@@ -53,6 +53,41 @@ describe('storage', () => {
     expect(loadData(storage).unreadable).toEqual({ raw: 'broken', backedUp: false });
   });
 
+  const transaction = { id: '1', date: '2026-03-02', description: 'x', amount: -1 };
+
+  it.each([
+    ['an empty row', { transactions: [null] }],
+    ['a missing date', { transactions: [{ ...transaction, date: undefined }] }],
+    ['an unreadable date', { transactions: [{ ...transaction, date: '02.03.2026' }] }],
+    ['a missing description', { transactions: [{ ...transaction, description: undefined }] }],
+    ['a text amount', { transactions: [{ ...transaction, amount: '1' }] }],
+    ['an object as category id', { transactions: [{ ...transaction, categoryId: {} }] }],
+    ['an empty category', { categories: [null] }],
+    ['a budget without limit', { budgets: [{ categoryId: 'dining' }] }],
+    ['a rule without keyword', { rules: [{ categoryId: 'dining' }] }],
+  ])('rejects %s and backs stored data up', (_, patch) => {
+    const raw = JSON.stringify({ ...emptyData(), ...patch });
+    expect(() => parseData(raw)).toThrow('damaged entry');
+    localStorage.setItem(STORAGE_KEY, raw);
+    expect(loadData().unreadable).toEqual({ raw, backedUp: true });
+  });
+
+  it('accepts harmless gaps', () => {
+    const data = {
+      ...emptyData(),
+      transactions: [{ date: '500-1-2', description: '', amount: 0 }],
+      categories: [{ id: 'a' }],
+      budgets: [{ limit: 1 }],
+      rules: [{ keyword: 'x' }],
+    };
+    expect(parseData(JSON.stringify(data))).toEqual(data);
+  });
+
+  it.each([undefined, 'euro'])('replaces the unusable currency %s', (currency) => {
+    const raw = JSON.stringify({ ...emptyData(), settings: { currency, theme: null } });
+    expect(parseData(raw).settings.currency).toBe('EUR');
+  });
+
   it('rejects files that are not backups', () => {
     expect(() => parseData('[]')).toThrow('not a Saldo backup');
     expect(() => parseData('nope')).toThrow('not valid JSON');
