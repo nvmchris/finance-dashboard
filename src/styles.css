@@ -263,6 +263,10 @@ input {
   padding: 20px;
 }
 
+.unreadable {
+  margin-bottom: 16px;
+}
+
 .card--wide {
   grid-column: 1 / -1;
 }
