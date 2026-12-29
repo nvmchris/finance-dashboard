@@ -8,6 +8,7 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- CSV import finds the header below the account lines many bank exports put on top (#37).
 - Saved data that cannot be read is no longer overwritten by an empty state: it is backed up first and can be downloaded (#36).
 
 ### Security
