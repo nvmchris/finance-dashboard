@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import type { ChangeEvent } from 'react';
+import { decodeText } from '../lib/decode';
 
 interface ImportButtonProps {
   onFile: (text: string) => void;
@@ -14,7 +15,7 @@ export function ImportButton({ onFile, className = 'button' }: ImportButtonProps
     const file = event.target.files?.[0];
     // Reset so picking the same file again still fires a change event.
     event.target.value = '';
-    if (file) onFile(await file.text());
+    if (file) onFile(decodeText(await file.arrayBuffer()));
   };
 
   return (

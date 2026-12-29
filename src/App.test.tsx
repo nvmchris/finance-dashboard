@@ -30,6 +30,16 @@ test('imports a CSV file and reports the result', async () => {
   expect(screen.getByLabelText('Month')).toHaveValue('2026-03');
 });
 
+test('imports a Windows-1252 file with its umlauts intact', async () => {
+  render(<App initial={emptyData()} />);
+  const text = 'Datum;Verwendungszweck;Betrag\n01.03.2026;Bäckerei;-4,50';
+  const bytes = Uint8Array.from(text, (char) => char.charCodeAt(0));
+  await userEvent.upload(screen.getByLabelText('CSV file'), new File([bytes], 'bank.csv'));
+  expect(await screen.findByRole('status')).toHaveTextContent('Imported 1 transaction.');
+  await userEvent.click(screen.getByRole('button', { name: 'Transactions' }));
+  expect(screen.getByText('Bäckerei')).toBeInTheDocument();
+});
+
 test('shows an error for files without the required columns', async () => {
   render(<App initial={emptyData()} />);
   const file = new File(['foo,bar\n1,2'], 'bad.csv', { type: 'text/csv' });
