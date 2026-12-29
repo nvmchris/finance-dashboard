@@ -8,6 +8,7 @@ import { ImportButton } from './components/ImportButton';
 import { MonthPicker } from './components/MonthPicker';
 import { Settings } from './components/Settings';
 import { Transactions } from './components/Transactions';
+import { UnreadableDownload } from './components/UnreadableDownload';
 import { useNotice } from './hooks/useNotice';
 import { useTheme } from './hooks/useTheme';
 import { importCsv } from './lib/csv';
@@ -30,7 +31,7 @@ function plural(count: number, noun: string): string {
 }
 
 function Shell() {
-  const { data, dispatch } = useStore();
+  const { data, dispatch, unreadable } = useStore();
   const [view, setView] = useState<View>('dashboard');
   const [selectedMonth, setSelectedMonth] = useState<MonthKey | null>(null);
   const [notice, setNotice] = useNotice();
@@ -73,6 +74,18 @@ function Shell() {
         {month && <ImportButton onFile={onFile} />}
       </Header>
       <main>
+        {unreadable && (
+          <section className="card unreadable" role="alert">
+            <h2>Your saved data could not be read</h2>
+            <p>
+              {unreadable.backedUp
+                ? 'A copy of it was kept in this browser and you are starting with an empty state.'
+                : 'No copy could be made, so it was left untouched. Changes you make now are not saved.'}{' '}
+              Download it to keep it safe.
+            </p>
+            <UnreadableDownload raw={unreadable.raw} />
+          </section>
+        )}
         {month && view === 'dashboard' && (
           <Dashboard month={month} onShowBudgets={() => setView('budgets')} />
         )}

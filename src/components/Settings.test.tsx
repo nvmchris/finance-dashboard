@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../App';
 import { createSampleData } from '../lib/sample';
-import { emptyData } from '../lib/storage';
+import { BACKUP_KEY, emptyData, STORAGE_KEY } from '../lib/storage';
 import type { AppData } from '../lib/types';
 
 const DATA: AppData = {
@@ -71,4 +71,16 @@ test('deletes all data only after confirmation', async () => {
   confirm.mockReturnValue(true);
   await userEvent.click(screen.getByRole('button', { name: 'Delete all data' }));
   expect(screen.queryByLabelText('Month')).not.toBeInTheDocument();
+});
+
+test('deleting all data also removes the copy of unreadable data', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  localStorage.setItem(STORAGE_KEY, 'broken');
+  render(<App />);
+  expect(localStorage.getItem(BACKUP_KEY)).toBe('broken');
+
+  await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Delete all data' }));
+  expect(JSON.stringify({ ...localStorage })).not.toContain('broken');
+  expect(screen.queryByRole('button', { name: 'Download unreadable data' })).toBeNull();
 });

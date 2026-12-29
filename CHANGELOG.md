@@ -6,6 +6,10 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Saved data that cannot be read is no longer overwritten by an empty state: it is backed up first and can be downloaded (#36).
+
 ### Security
 
 - CSV export prefixes cells starting with `=`, `+`, `-`, `@` so spreadsheets don't run them as formulas (#22).

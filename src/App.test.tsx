@@ -1,8 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { App } from './App';
 import { createSampleData } from './lib/sample';
-import { emptyData } from './lib/storage';
+import { BACKUP_KEY, emptyData, STORAGE_KEY } from './lib/storage';
 
 const TODAY = new Date(2026, 5, 15);
 const CSV =
@@ -65,4 +66,29 @@ test('lists recurring payments with their yearly cost', () => {
   const card = screen.getByRole('heading', { name: 'Recurring payments' }).closest('section');
   expect(within(card as HTMLElement).getByText('Netflix')).toBeInTheDocument();
   expect(within(card as HTMLElement).getByText('€167.88')).toBeInTheDocument();
+});
+
+test('keeps unreadable data as a backup and offers it for download', async () => {
+  localStorage.setItem(STORAGE_KEY, '{not json');
+  render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+  expect(screen.getByRole('alert')).toHaveTextContent('could not be read');
+  expect(screen.getByRole('button', { name: 'Download unreadable data' })).toBeInTheDocument();
+  expect(localStorage.getItem(BACKUP_KEY)).toBe('{not json');
+  expect(localStorage.length).toBe(2);
+});
+
+test('leaves unreadable data untouched when it cannot be backed up', async () => {
+  localStorage.setItem(STORAGE_KEY, '{not json');
+  const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+  render(<App />);
+  await userEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('not saved');
+  expect(localStorage.getItem(STORAGE_KEY)).toBe('{not json');
+  setItem.mockRestore();
 });
