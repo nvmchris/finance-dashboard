@@ -11,6 +11,7 @@ and the project follows [Semantic Versioning](https://semver.org/).
 - CSV import reads Windows-1252 and UTF-16 bank exports, so umlauts stay intact (#40).
 - CSV import reads the sign of unsigned amounts from a Soll/Haben (S/H, Debit/Credit) column instead of booking debits as income (#40).
 - Re-importing an exported CSV no longer duplicates rows whose description got the formula guard `'` (#40).
+- Restoring a backup asks before it replaces existing data, and damaged entries in a backup or in saved data are detected instead of crashing the app (#40).
 - CSV import finds the header below the account lines many bank exports put on top (#37).
 - Saved data that cannot be read is no longer overwritten by an empty state: it is backed up first and can be downloaded (#36).
 

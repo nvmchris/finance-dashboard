@@ -324,7 +324,6 @@ export function importCsv(
   return result;
 }
 
-
 function escapeCell(value: string): string {
   // Defuse formula injection (imported descriptions are untrusted) with a leading apostrophe.
   if (NEEDS_GUARD.test(value)) value = `'${value}`;
